@@ -50,21 +50,57 @@ A full-stack Retrieval-Augmented Generation (RAG) chatbot for question-answering
 ### Backend Setup
 
 ```bash
+# Navigate to backend directory
 cd backend
-cp .env.example .env  # Edit .env with your Gemini API key
+
+# Copy environment template and add your API key
+cp .env.example .env
+# Edit .env and add your GEMINI_API_KEY
+
+# Create virtual environment (recommended)
+python -m venv venv
+
+# Activate virtual environment
+# On Windows:
+venv\Scripts\activate
+# On macOS/Linux:
+source venv/bin/activate
+
+# Install dependencies
 pip install -r requirements.txt
-python -m uvicorn app:app --reload
-# Backend running at http://localhost:8000
+
+# Start the server
+python -m uvicorn app:app --reload --host 0.0.0.0 --port 8000
 ```
+
+**Backend running at:** `http://localhost:8000`
+
+**API Documentation:** `http://localhost:8000/docs` (Swagger UI)
 
 ### Frontend Setup
 
 ```bash
+# Navigate to frontend directory
 cd frontend
+
+# Install dependencies
 npm install
+
+# Start development server
 npm run dev
-# Frontend running at http://localhost:5173
 ```
+
+**Frontend running at:** `http://localhost:5173`
+
+### Complete Flow
+
+1. Open `http://localhost:5173` in your browser
+2. Go to Admin Dashboard → Upload Documents
+3. Upload a PDF file (max 5MB)
+4. Wait for indexing to complete (shows chunk count)
+5. Go to Chat tab
+6. Start asking questions about the document
+7. Answers show sources with page numbers
 
 ## 🔧 Configuration
 
@@ -141,41 +177,162 @@ rag-document-chatbot/
 
 ## 📝 API Endpoints
 
-### Upload Document
+### Session Management
+
+**Create New Session**
+```bash
+POST /sessions
+Body: { "active_documents": [] }
+Response: { "session_id": "...", "created_at": "..." }
+```
+
+**Get Session & History**
+```bash
+GET /sessions/{session_id}
+Response: { "session_id": "...", "messages": [...], "created_at": "..." }
+```
+
+### Document Management
+
+**Upload Document**
 ```bash
 POST /dokumen
 Content-Type: multipart/form-data
-Body: { file: <PDF> }
-Response: { status, file, total_chunk_diindeks }
+Body: file=<PDF>
+Response: { "status": "sukses", "file": "name.pdf", "total_chunk_diindeks": 42 }
 ```
 
-### Ask Question
+**List All Documents**
+```bash
+GET /documents
+Response: { "documents": [{ "id": 1, "filename": "...", "chunk_count": 42, "indexed_at": "..." }] }
+```
+
+**Delete Document**
+```bash
+DELETE /documents/{filename}
+Response: { "status": "sukses", "document": "...", "deleted": true }
+```
+
+### Chat & Q&A
+
+**Multi-turn Chat (Recommended)**
+```bash
+POST /chat
+Body: { 
+  "session_id": "session-abc123", 
+  "pertanyaan": "What is in this document?",
+  "top_k": 4,
+  "document_names": []
+}
+Response: { 
+  "jawaban": "...", 
+  "sumber": [{ "file": "doc.pdf", "halaman": 2 }],
+  "latensi_detik": 2.34,
+  "token_terpakai": 1200
+}
+```
+
+**Single Question (Legacy)**
 ```bash
 POST /tanya
-Content-Type: application/json
-Body: { pertanyaan: "...", top_k: 4 }
-Response: { jawaban, sumber: [{file, halaman}], latensi_detik, token_terpakai }
+Body: { "pertanyaan": "...", "top_k": 4 }
+Response: { "jawaban": "...", "sumber": [...], "latensi_detik": ..., "token_terpakai": ... }
 ```
 
-### Get Statistics
+### Statistics
+
+**Usage Metrics**
 ```bash
 GET /statistik
-Response: { total_pertanyaan, rata_rata_latensi_detik, total_token_terpakai }
+Response: { 
+  "total_pertanyaan": 15, 
+  "rata_rata_latensi_detik": 2.1, 
+  "total_token_terpakai": 18000 
+}
 ```
 
 ## 🧪 Testing
 
-### Manual Testing
-1. Upload a PDF via Admin Dashboard
-2. Ask questions in Chat tab
-3. Verify answers cite correct pages
-4. Check metrics in Admin Dashboard
+### Manual Testing Checklist
+
+1. **Upload Flow**
+   - [ ] Upload single PDF via Admin Dashboard
+   - [ ] Verify chunk count appears
+   - [ ] Check document appears in Document List
+   - [ ] Delete document and verify removal
+
+2. **Chat Flow**
+   - [ ] Upload test PDF
+   - [ ] Ask question related to document
+   - [ ] Verify answer includes document and page citation
+   - [ ] Ask follow-up question (verify context)
+   - [ ] Refresh page and verify chat history restored
+   - [ ] Clear chat and start new session
+
+3. **Multi-turn Conversation**
+   - [ ] Upload 2 different PDFs
+   - [ ] Ask questions about first document
+   - [ ] Ask questions about second document
+   - [ ] Verify correct citations for each
+   - [ ] Check metrics update in Admin Dashboard
+
+4. **Error Handling**
+   - [ ] Try uploading non-PDF file (should error)
+   - [ ] Try uploading file >5MB (should error)
+   - [ ] Try asking empty question (should disable button)
+   - [ ] Check error messages display correctly
 
 ### Automated Testing
 ```bash
 cd backend
-python evaluasi.py  # Runs 20 benchmark questions
+python evaluasi.py  # Runs 20 benchmark questions (5-10 min)
 ```
+
+Expected results:
+- **Search Accuracy**: 75-85% (finding correct pages)
+- **Rejection Rate**: 85-95% (avoiding hallucination on out-of-domain questions)
+- **Avg Latency**: 1.5-3s per query
+- **Tokens/Query**: 400-1500 tokens
+
+## 🔧 Troubleshooting
+
+### "Connection refused" on frontend
+- **Problem**: Backend not running
+- **Solution**: Start backend with `python -m uvicorn app:app --reload`
+
+### "CORS error" in browser console
+- **Problem**: Frontend URL not in CORS whitelist
+- **Solution**: Check `backend/app.py` CORSMiddleware, add localhost:5173 if missing
+
+### "API key invalid" error
+- **Problem**: Gemini API key missing or incorrect
+- **Solution**: 
+  1. Get key from https://aistudio.google.com
+  2. Add to `backend/.env`: `LLM_API_KEY=your-key`
+  3. Restart backend
+
+### "No documents indexed" message
+- **Problem**: PDFs uploaded but not searchable
+- **Solution**:
+  1. Verify PDF is text-based (not scan/image)
+  2. Check `backend/storage/chroma_db/` exists
+  3. Restart backend if Chrome DB corrupted
+
+### "npm ERR! code ERESOLVE"
+- **Problem**: Node.js dependency conflict
+- **Solution**: 
+  ```bash
+  rm -rf node_modules package-lock.json
+  npm install --legacy-peer-deps
+  ```
+
+### Slow response times
+- **Problem**: Large documents or slow network
+- **Solution**:
+  1. Use smaller PDFs for testing (<10 pages)
+  2. Reduce `top_k` parameter in /chat endpoint
+  3. Check internet connection to Gemini API
 
 ## 🔐 Security Notes
 
