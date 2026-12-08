@@ -10,7 +10,7 @@ from db_sql import simpan_log
 embed_model = SentenceTransformer("intfloat/multilingual-e5-small")
 
 # Inisialisasi ChromaDB persisten
-chroma_client = chromadb.PersistentClient(path="chroma_db")
+chroma_client = chromadb.PersistentClient(path="storage/chroma_db")
 col = chroma_client.get_or_create_collection(
     name="dokumen",
     metadata={"hnsw:space": "cosine"}

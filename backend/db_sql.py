@@ -1,7 +1,9 @@
 import sqlite3
 from datetime import datetime
+from pathlib import Path
 
-DB_PATH = "monitoring.db"
+Path("storage").mkdir(exist_ok=True)
+DB_PATH = "storage/monitoring.db"
 
 def init_db():
     with sqlite3.connect(DB_PATH) as conn:

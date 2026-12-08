@@ -1,5 +1,6 @@
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import rag
 from db_sql import init_db, ambil_statistik
@@ -9,7 +10,16 @@ app = FastAPI(
     description="REST API tanya-jawab dokumen PDF berbasis RAG dengan sitasi halaman."
 )
 
-Path("data").mkdir(exist_ok=True)
+# Enable CORS for frontend development and deployment
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+Path("storage/data").mkdir(exist_ok=True, parents=True)
 init_db()
 
 class TanyaRequest(BaseModel):
@@ -26,7 +36,7 @@ def unggah_dokumen(file: UploadFile = File(...)):
     if len(isi) > 5_000_000:
         raise HTTPException(status_code=413, detail="Ukuran file maksimal 5 MB.")
 
-    tujuan = Path("data") / nama
+    tujuan = Path("storage/data") / nama
     tujuan.write_bytes(isi)
 
     total_chunk = rag.indeks(tujuan)
