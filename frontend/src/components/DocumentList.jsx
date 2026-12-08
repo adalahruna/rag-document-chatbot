@@ -1,18 +1,45 @@
 import { useState, useEffect } from 'react'
+import { getDocuments, deleteDocument } from '../services/api'
 
 export default function DocumentList() {
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  // Placeholder: In production, fetch from /documents endpoint
   useEffect(() => {
-    // TODO: Implement fetch from API
-    setDocuments([])
+    fetchDocuments()
   }, [])
 
+  const fetchDocuments = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await getDocuments()
+      setDocuments(data.documents || [])
+    } catch (err) {
+      setError(typeof err === 'object' ? err.detail || 'Failed to load documents' : err)
+      console.error('Error fetching documents:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDelete = async (filename) => {
+    if (!window.confirm(`Delete "${filename}"? This will remove it from search.`)) {
+      return
+    }
+
+    try {
+      await deleteDocument(filename)
+      setDocuments(docs => docs.filter(d => d.filename !== filename))
+    } catch (err) {
+      setError(typeof err === 'object' ? err.detail || 'Failed to delete document' : err)
+      console.error('Error deleting document:', err)
+    }
+  }
+
   if (loading) {
-    return <div className="text-center py-4">Loading documents...</div>
+    return <div className="text-center py-4 text-gray-500">Loading documents...</div>
   }
 
   return (
@@ -38,12 +65,17 @@ export default function DocumentList() {
             </thead>
             <tbody>
               {documents.map(doc => (
-                <tr key={doc.id} className="border-t">
-                  <td className="px-4 py-2">{doc.filename}</td>
+                <tr key={doc.id} className="border-t hover:bg-gray-50">
+                  <td className="px-4 py-2 font-medium">{doc.filename}</td>
                   <td className="px-4 py-2">{doc.chunk_count}</td>
-                  <td className="px-4 py-2 text-xs text-gray-500">{doc.indexed_at}</td>
+                  <td className="px-4 py-2 text-xs text-gray-500">
+                    {new Date(doc.indexed_at).toLocaleDateString()}
+                  </td>
                   <td className="px-4 py-2">
-                    <button className="text-red-500 hover:text-red-700 text-sm font-semibold">
+                    <button
+                      onClick={() => handleDelete(doc.filename)}
+                      className="text-red-500 hover:text-red-700 text-sm font-semibold hover:underline"
+                    >
                       Delete
                     </button>
                   </td>

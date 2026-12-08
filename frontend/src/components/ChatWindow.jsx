@@ -3,7 +3,7 @@ import { useSession } from '../context/SessionContext'
 import { sendMessage } from '../services/api'
 
 export default function ChatWindow() {
-  const { messages, addMessage, clearChat } = useSession()
+  const { sessionId, messages, addMessage, clearChat } = useSession()
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -20,6 +20,10 @@ export default function ChatWindow() {
   const handleSendMessage = async (e) => {
     e.preventDefault()
     if (!input.trim()) return
+    if (!sessionId) {
+      setError('No active session. Please wait for chat to initialize.')
+      return
+    }
 
     const userMessage = input.trim()
     setInput('')
@@ -30,10 +34,11 @@ export default function ChatWindow() {
 
     setLoading(true)
     try {
-      const response = await sendMessage(userMessage, 4)
+      const response = await sendMessage(sessionId, userMessage, 4, [])
       addMessage('assistant', response.jawaban, response.sumber)
     } catch (err) {
-      setError(err.detail || 'Failed to get response')
+      const errorMsg = typeof err === 'object' ? err.detail || JSON.stringify(err) : err
+      setError(errorMsg)
       console.error('Error:', err)
     } finally {
       setLoading(false)
@@ -87,7 +92,7 @@ export default function ChatWindow() {
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded mb-2">
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded mb-2 text-sm">
           {error}
         </div>
       )}
@@ -99,12 +104,12 @@ export default function ChatWindow() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask a question..."
-          disabled={loading}
+          disabled={loading || !sessionId}
           className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
         />
         <button
           type="submit"
-          disabled={loading || !input.trim()}
+          disabled={loading || !input.trim() || !sessionId}
           className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:bg-gray-400 transition"
         >
           Send

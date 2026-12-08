@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react'
+import { createSession } from '../services/api'
 
 const SessionContext = createContext()
 
@@ -6,6 +7,7 @@ export const SessionProvider = ({ children }) => {
   const [sessionId, setSessionId] = useState(null)
   const [messages, setMessages] = useState([])
   const [documents, setDocuments] = useState([])
+  const [loading, setLoading] = useState(false)
 
   // Initialize session on mount
   useEffect(() => {
@@ -31,13 +33,20 @@ export const SessionProvider = ({ children }) => {
     }
   }, [messages])
 
-  const createNewSession = () => {
-    const newSessionId = `session-${Date.now()}`
-    setSessionId(newSessionId)
-    setMessages([])
-    setDocuments([])
-    localStorage.setItem('sessionId', newSessionId)
-    localStorage.removeItem('messages')
+  const createNewSession = async () => {
+    setLoading(true)
+    try {
+      const session = await createSession(documents.map(d => d.filename))
+      setSessionId(session.session_id)
+      setMessages([])
+      setDocuments([])
+      localStorage.setItem('sessionId', session.session_id)
+      localStorage.removeItem('messages')
+    } catch (error) {
+      console.error('Failed to create session:', error)
+    } finally {
+      setLoading(false)
+    }
   }
 
   const addMessage = (role, content, sources = null) => {
@@ -59,6 +68,7 @@ export const SessionProvider = ({ children }) => {
         addMessage,
         createNewSession,
         clearChat,
+        loading,
       }}
     >
       {children}
