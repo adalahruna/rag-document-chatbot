@@ -90,3 +90,12 @@ def jawab(pertanyaan: str, k: int = 4) -> dict:
         "latensi_detik": round(latensi, 3),
         "token_terpakai": total_token
     }
+
+
+def hapus_dokumen_dari_index(nama_dokumen: str) -> int:
+    """Delete all chunks of a document from ChromaDB"""
+    existing = col.get(where={"file": nama_dokumen})
+    if existing and existing["ids"]:
+        col.delete(ids=existing["ids"])
+        return len(existing["ids"])
+    return 0
