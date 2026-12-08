@@ -49,8 +49,8 @@ export const SessionProvider = ({ children }) => {
     }
   }
 
-  const addMessage = (role, content, sources = null) => {
-    setMessages(prev => [...prev, { role, content, sources, timestamp: new Date().toISOString() }])
+  const addMessage = (role, content, sources = null, latency = null) => {
+    setMessages(prev => [...prev, { role, content, sources, latency, timestamp: new Date().toISOString() }])
   }
 
   const clearChat = () => {
